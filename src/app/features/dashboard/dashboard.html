@@ -1,0 +1,181 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">{{ greeting() }}, {{ auth.currentUser()?.name?.split(' ')?.[0] }} 👋</h1>
+      <p class="page-lede">{{ auth.isCustomer() ? 'Your home search with ' : 'Here is what is happening at ' }}{{ tenant.current()?.brand?.display_name }} today.</p>
+    </div>
+    @if (auth.isStaff()) {
+      <div class="flex gap-2">
+        <a routerLink="/viewings" class="btn btn-ghost"><app-icon name="calendar" size="h-4 w-4" /> Viewings</a>
+        <a routerLink="/properties/new" class="btn btn-primary"><app-icon name="plus" size="h-4 w-4" /> New listing</a>
+      </div>
+    } @else {
+      <a routerLink="/properties" class="btn btn-primary"><app-icon name="search" size="h-4 w-4" /> Find a property</a>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">@for (i of [1,2,3,4,5,6]; track i) {<div class="stat h-28 animate-pulse"></div>}</div>
+  }
+
+  <!-- ── Staff dashboard ───────────────────────────────────────────── -->
+  @if (staff(); as s) {
+    @if (alerts().length) {
+      <div class="mb-5 flex flex-wrap gap-2">
+        @for (a of alerts(); track a.text) {
+          <a [routerLink]="a.link" class="inline-flex items-center gap-2 rounded-full bg-accent-500/10 px-3.5 py-1.5 text-xs font-bold text-accent-700 ring-1 ring-accent-500/25 hover:bg-accent-500/15 dark:text-accent-300">
+            <span class="h-1.5 w-1.5 rounded-full bg-accent-500"></span>{{ a.text }} →</a>
+        }
+      </div>
+    }
+
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      @for (c of cards(); track c.label; let first = $first) {
+        @if (first) {
+          <a [routerLink]="c.link" class="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-600 via-brand-800 to-brand-950 p-5 text-white shadow-lg shadow-brand-900/25 transition hover:-translate-y-0.5">
+            <p class="truncate pr-11 text-[11px] font-bold tracking-[0.08em] text-white/70 uppercase">{{ c.label }}</p>
+            <p class="mt-2 text-3xl font-extrabold tabular-nums">{{ c.value }}</p>
+            <p class="mt-1 text-xs text-white/75">{{ c.sub }}</p>
+            <span class="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-lg bg-white/15"><app-icon [name]="c.icon" /></span>
+          </a>
+        } @else {
+          <a [routerLink]="c.link" class="stat">
+            <p class="stat-label">{{ c.label }}</p>
+            <p class="stat-value">{{ c.value }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ c.sub }}</p>
+            <span class="stat-icon" [class]="c.tone"><app-icon [name]="c.icon" /></span>
+          </a>
+        }
+      }
+    </div>
+
+    <div class="mb-6 grid gap-5 lg:grid-cols-3">
+      <section class="card lg:col-span-2">
+        <header class="card-head"><div><h2 class="card-title">Sales & collections</h2><p class="text-xs text-slate-500">Last 12 months</p></div>
+          @if (auth.isBrokerOrAdmin()) {<a routerLink="/reports" class="text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">Full report →</a>}</header>
+        <div class="p-4"><app-chart type="bar" [labels]="s.charts.months" [datasets]="salesDatasets()" [money]="true" height="280px" /></div>
+      </section>
+      <section class="card">
+        <header class="card-head"><h2 class="card-title">Deal pipeline</h2></header>
+        <div class="p-4">
+          @if (s.charts.pipeline.length) {
+            <app-chart type="doughnut" [labels]="labels(s.charts.pipeline)" [datasets]="doughnut(s.charts.pipeline)" height="280px" />
+          } @else {<p class="empty">No deals yet.</p>}
+        </div>
+      </section>
+    </div>
+
+    <div class="mb-6 grid gap-5 lg:grid-cols-2">
+      <section class="card">
+        <header class="card-head"><h2 class="card-title">Upcoming viewings</h2><a routerLink="/viewings" class="text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">All →</a></header>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+          @for (v of s.upcoming_viewings; track v.id) {
+            <li class="flex items-center gap-4 px-5 py-3">
+              <div class="w-14 shrink-0 rounded-xl bg-brand-50 py-1.5 text-center dark:bg-brand-500/10">
+                <p class="text-[10px] font-bold text-brand-600 uppercase dark:text-brand-300">{{ v.scheduled_at | date: 'MMM' }}</p>
+                <p class="text-lg leading-none font-black text-brand-900 dark:text-white">{{ v.scheduled_at | date: 'd' }}</p>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{{ v.property?.title }}</p>
+                <p class="text-xs text-slate-500">{{ v.scheduled_at | date: 'EEE HH:mm' }} · {{ v.customer?.name }} · {{ v.agent?.user?.name }}</p>
+              </div>
+              <app-badge [value]="v.status" />
+            </li>
+          } @empty {<li class="px-5 py-8 text-center text-sm text-slate-500">No upcoming viewings.</li>}
+        </ul>
+      </section>
+      <section class="card">
+        <header class="card-head"><h2 class="card-title">Recent deals</h2><a routerLink="/sales" class="text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">All →</a></header>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+          @for (d of s.recent_deals; track d.id) {
+            <li><a [routerLink]="['/sales', d.id]" class="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-white/5">
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{{ d.property?.title }}</p>
+                <p class="text-xs text-slate-500">{{ d.reference }} · {{ d.customer?.name }}</p>
+              </div>
+              <p class="text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">{{ (d.agreed_price ?? d.offer_amount) | money: d.currency : true }}</p>
+              <app-badge [value]="d.status" />
+            </a></li>
+          } @empty {<li class="px-5 py-8 text-center text-sm text-slate-500">No deals yet.</li>}
+        </ul>
+      </section>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-3">
+      @if (s.top_agents.length) {
+        <section class="card">
+          <header class="card-head"><h2 class="card-title">Top agents</h2><a routerLink="/agents" class="text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">All →</a></header>
+          <ol class="space-y-1 p-3">
+            @for (a of s.top_agents; track a.id; let i = $index) {
+              <li><a [routerLink]="['/agents', a.id]" class="flex items-center gap-3 rounded-xl p-2 hover:bg-slate-50 dark:hover:bg-white/5">
+                <span class="w-5 text-center text-sm font-black text-slate-400">{{ i + 1 }}</span>
+                <app-avatar [name]="a.user?.name" [src]="a.user?.avatar_url" />
+                <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">{{ a.user?.name }}</span><span class="text-xs text-slate-500">{{ a.closed }} closed</span></span>
+                <span class="text-sm font-extrabold tabular-nums">{{ a.volume | money: cur() : true }}</span>
+              </a></li>
+            }
+          </ol>
+        </section>
+      }
+      <section class="card" [class.lg:col-span-2]="s.top_agents.length" [class.lg:col-span-3]="!s.top_agents.length">
+        <header class="card-head"><h2 class="card-title">Listings by type</h2></header>
+        <div class="p-4"><app-chart type="bar" [labels]="labels(s.charts.listings_by_type)" [datasets]="barSet(s.charts.listings_by_type, 'Listings')" height="240px" /></div>
+      </section>
+    </div>
+  }
+
+  <!-- ── Customer dashboard ────────────────────────────────────────── -->
+  @if (customer(); as c) {
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <a routerLink="/favorites" class="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-600 via-brand-800 to-brand-950 p-5 text-white shadow-lg transition hover:-translate-y-0.5">
+        <p class="text-[11px] font-bold tracking-[0.08em] text-white/70 uppercase">Saved homes</p><p class="mt-2 text-3xl font-extrabold">{{ c.kpis['saved'] }}</p>
+        <span class="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-lg bg-white/15"><app-icon name="heart" /></span></a>
+      <a routerLink="/viewings" class="stat"><p class="stat-label">Upcoming viewings</p><p class="stat-value">{{ c.kpis['upcoming_viewings'] }}</p><span class="stat-icon bg-amber-500"><app-icon name="calendar" /></span></a>
+      <a routerLink="/sales" class="stat"><p class="stat-label">Open offers</p><p class="stat-value">{{ c.kpis['open_offers'] }}</p><span class="stat-icon bg-accent-500"><app-icon name="handshake" /></span></a>
+      <a routerLink="/contracts" class="stat"><p class="stat-label">Contracts to sign</p><p class="stat-value">{{ c.kpis['contracts_to_sign'] }}</p><span class="stat-icon bg-violet-500"><app-icon name="pen" /></span></a>
+    </div>
+
+    <div class="mb-6 grid gap-5 lg:grid-cols-3">
+      <section class="card lg:col-span-2">
+        <header class="card-head"><h2 class="card-title">My deals</h2><a routerLink="/payments" class="text-xs font-bold text-brand-700 dark:text-brand-300">Payments →</a></header>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+          @for (d of c.deals; track d.id) {
+            <li><a [routerLink]="['/sales', d.id]" class="flex items-center gap-4 px-5 py-3 hover:bg-slate-50 dark:hover:bg-white/5">
+              <div class="min-w-0 flex-1"><p class="truncate text-sm font-bold">{{ d.property?.title }}</p><p class="text-xs text-slate-500">{{ d.reference }} · paid {{ d.amount_paid | money: d.currency : true }} · balance {{ d.balance | money: d.currency : true }}</p></div>
+              <app-badge [value]="d.status" /></a></li>
+          } @empty {<li class="px-5 py-8 text-center text-sm text-slate-500">No offers yet. Found a place you love? Make an offer from its page.</li>}
+        </ul>
+      </section>
+      <section class="card p-5">
+        <h2 class="card-title mb-3">Your agent</h2>
+        @if (c.assigned_agent; as a) {
+          <div class="flex items-center gap-3"><app-avatar [name]="a.user?.name" [src]="a.user?.avatar_url" size="h-12 w-12" />
+            <div><p class="font-extrabold">{{ a.user?.name }}</p><p class="text-xs text-slate-500">{{ a.specialization }}</p></div></div>
+          <div class="mt-4 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+            <p class="flex items-center gap-2"><app-icon name="phone" size="h-4 w-4" />{{ a.user?.phone }}</p>
+            <p class="flex items-center gap-2"><app-icon name="mail" size="h-4 w-4" />{{ a.user?.email }}</p>
+          </div>
+          <a routerLink="/messages" class="btn btn-ghost mt-4 w-full"><app-icon name="chat" size="h-4 w-4" /> Message</a>
+        } @else {<p class="text-sm text-slate-500">An agent will be assigned when you book a viewing or send an enquiry.</p>}
+      </section>
+    </div>
+
+    @if (c.upcoming_viewings.length) {
+      <section class="card mb-6">
+        <header class="card-head"><h2 class="card-title">Upcoming viewings</h2></header>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+          @for (v of c.upcoming_viewings; track v.id) {
+            <li class="flex items-center gap-4 px-5 py-3"><app-icon name="calendar" />
+              <div class="min-w-0 flex-1"><p class="truncate text-sm font-bold">{{ v.property?.title }}</p><p class="text-xs text-slate-500">{{ v.scheduled_at | date: 'EEE d MMM, HH:mm' }} · {{ v.agent?.user?.name }}</p></div>
+              <app-badge [value]="v.status" /></li>
+          }
+        </ul>
+      </section>
+    }
+
+    <h2 class="mb-3 text-lg font-extrabold text-brand-900 dark:text-white">Recommended for you</h2>
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      @for (p of c.recommended; track p.id) {<app-property-card [property]="p" (favorite)="toggleFavorite($event)" />}
+    </div>
+  }
+</div>

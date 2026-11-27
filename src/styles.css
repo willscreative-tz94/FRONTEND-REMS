@@ -1,0 +1,217 @@
+@import 'tailwindcss';
+@import './assets/fonts/nunito/fonts.css';
+@import 'leaflet/dist/leaflet.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+
+  /* Brand blue — anchored on navy (#061933 at 950). Overridden per agency by brand-theme.util.ts. */
+  --color-brand-50: #f6f8fb;
+  --color-brand-100: #e8eef7;
+  --color-brand-200: #cbdbf1;
+  --color-brand-300: #9ebeea;
+  --color-brand-400: #5f96e3;
+  --color-brand-500: #1e69d2;
+  --color-brand-600: #134da0;
+  --color-brand-700: #0e3a77;
+  --color-brand-800: #0a2a57;
+  --color-brand-900: #082042;
+  --color-brand-950: #061933;
+
+  /* Accent coral, used sparingly. */
+  --color-accent-300: #f7c2bb;
+  --color-accent-400: #ef9a8f;
+  --color-accent-500: #e56c5d;
+  --color-accent-600: #d84531;
+  --color-accent-700: #b03627;
+
+  --color-maroon-600: #8f2c39;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #f8fafc;
+  color: #0f172a;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+html.dark body {
+  background: var(--color-brand-950);
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+
+:root {
+  --chart-text: #64748b;
+  --chart-grid: #e2e8f0;
+  --surface-elevated: #ffffff;
+}
+
+html.dark {
+  --chart-text: #94a3b8;
+  --chart-grid: #334155;
+  --surface-shell: var(--color-brand-950);
+  --surface-elevated: var(--color-brand-900);
+  --surface-hover: color-mix(in srgb, var(--color-brand-800) 45%, black);
+  --border-shell: color-mix(in srgb, var(--color-brand-800) 55%, black);
+}
+
+/* ── Shared component layer: one look for every page ─────────────────── */
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8;
+  }
+  .page-head {
+    @apply mb-6 flex flex-wrap items-end justify-between gap-4;
+  }
+  .page-title {
+    @apply text-2xl font-extrabold tracking-tight text-brand-900 dark:text-slate-100;
+  }
+  .page-lede {
+    @apply mt-1 text-sm text-slate-500 dark:text-slate-400;
+  }
+  .card {
+    @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-brand-900;
+  }
+  .card-head {
+    @apply flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800;
+  }
+  .card-title {
+    @apply font-extrabold text-slate-900 dark:text-slate-100;
+  }
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-brand-700 text-white shadow-md shadow-brand-900/20 hover:-translate-y-0.5 hover:bg-brand-800;
+  }
+  .btn-accent {
+    @apply bg-accent-500 text-white shadow-md shadow-accent-700/20 hover:-translate-y-0.5 hover:bg-accent-600;
+  }
+  .btn-ghost {
+    @apply border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-success {
+    @apply bg-emerald-600 text-white hover:bg-emerald-700;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-bold tracking-wide text-slate-600 uppercase dark:text-slate-400;
+  }
+  .input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs transition outline-none placeholder:text-slate-400 focus:border-brand-400 focus:ring-4 focus:ring-brand-500/15 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap capitalize;
+  }
+  .table {
+    @apply w-full text-left text-sm;
+  }
+  .table th {
+    @apply border-b border-slate-100 px-4 py-3 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400;
+  }
+  .table td {
+    @apply border-b border-slate-100 px-4 py-3 align-middle text-slate-700 dark:border-slate-800/80 dark:text-slate-300;
+  }
+  .table tbody tr {
+    @apply transition hover:bg-slate-50/80 dark:hover:bg-white/[0.03];
+  }
+  .chip {
+    @apply cursor-pointer rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-brand-300 hover:text-brand-700 dark:border-slate-700 dark:text-slate-300;
+  }
+  .chip-active {
+    @apply border-brand-600 bg-brand-600 text-white hover:text-white dark:border-brand-500 dark:bg-brand-500;
+  }
+  .empty {
+    @apply rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400;
+  }
+  .stat {
+    @apply relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-brand-900;
+  }
+  .stat-label {
+    @apply truncate pr-11 text-[11px] font-bold tracking-[0.08em] text-slate-500 uppercase dark:text-slate-400;
+  }
+  .stat-value {
+    @apply mt-2 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-slate-100;
+  }
+  .stat-icon {
+    @apply absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-lg text-white shadow-sm;
+  }
+  .modal-backdrop {
+    @apply fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4;
+  }
+  .modal {
+    @apply max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl dark:bg-brand-900;
+  }
+  .tabs {
+    @apply flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800/70;
+  }
+  .tab {
+    @apply cursor-pointer rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200;
+  }
+  .tab-active {
+    @apply bg-white text-brand-700 shadow-sm dark:bg-slate-700 dark:text-white;
+  }
+}
+
+/* Leaflet follows the theme. */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 0;
+}
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background: var(--color-brand-900);
+  color: #e2e8f0;
+}
+html.dark .leaflet-tile {
+  filter: brightness(0.75) contrast(1.1) saturate(0.8);
+}
+.rems-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  background: var(--color-brand-600);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  padding: 2px 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+  transform: translate(-50%, -50%);
+}
+.rems-pin--rent {
+  background: var(--color-accent-500);
+}
+.rems-pin--sold {
+  background: #64748b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

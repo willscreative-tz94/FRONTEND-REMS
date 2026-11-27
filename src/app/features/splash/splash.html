@@ -1,0 +1,121 @@
+<div
+  class="splash"
+  [class.splash--leaving]="leaving()"
+  [class.splash--ready]="active() >= 0"
+  [attr.data-variant]="variant.kind"
+  [style.--overlay]="overlay"
+  [style.--step-ms]="stepMs + 'ms'"
+  [style.--progress]="progress()"
+>
+  <!-- ── Background: aurora fallback, video, scrim, grain ───────────────── -->
+  <div class="splash__aurora" aria-hidden="true">
+    <span class="splash__blob splash__blob--a"></span>
+    <span class="splash__blob splash__blob--b"></span>
+    <span class="splash__blob splash__blob--c"></span>
+    <span class="splash__grid"></span>
+  </div>
+  @if (showVideo) {
+    <video
+      #video
+      class="splash__video"
+      [class.splash__video--ready]="videoReady()"
+      [attr.poster]="posterSrc"
+      muted
+      loop
+      playsinline
+      preload="auto"
+      [attr.autoplay]="paused() ? null : ''"
+      (canplay)="onVideoReady()"
+      (error)="onVideoError()"
+      aria-hidden="true"
+    >
+      <source [src]="videoSrc" [type]="videoType" (error)="onVideoError()" />
+    </video>
+  } @else if (posterSrc) {
+    <img class="splash__video splash__video--ready" [src]="posterSrc" alt="" aria-hidden="true" />
+  }
+  <div class="splash__scrim" aria-hidden="true"></div>
+  <div class="splash__grain" aria-hidden="true"></div>
+
+  <!-- ── Top bar ──────────────────────────────────────────────────────── -->
+  <header class="splash__top">
+    <div class="splash__brand glass">
+      <img [src]="variant.logo" alt="" class="splash__logo" />
+      <span class="splash__brand-text">
+        <span class="splash__brand-name">{{ variant.brandName }}</span>
+        <span class="splash__brand-sub">{{ variant.brandSub }}</span>
+      </span>
+    </div>
+    <div class="splash__top-actions">
+      @if (variant.poweredBy) {
+        <span class="splash__powered"><img src="/willsrems-logo.png" alt="" /> {{ variant.poweredByLabel }}</span>
+      }
+      @if (showVideo && videoReady()) {
+        <button type="button" class="splash__icon-btn glass" (click)="togglePlayback()" [attr.aria-label]="paused() ? 'Play background video' : 'Pause background video'">
+          @if (paused()) {
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" /></svg>
+          } @else {
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
+          }
+        </button>
+      }
+      <button type="button" class="splash__skip glass" (click)="continue()">
+        <svg class="splash__ring" viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r="15.5" class="splash__ring-track" />
+          <circle cx="18" cy="18" r="15.5" class="splash__ring-fill" pathLength="100" />
+        </svg>
+        <span>Skip</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Story ────────────────────────────────────────────────────────── -->
+  <main class="splash__main">
+    <p class="splash__eyebrow glass"><span class="splash__pulse" aria-hidden="true"></span>{{ variant.eyebrow }}</p>
+    <h1 class="splash__title" [attr.aria-label]="variant.title">
+      @for (word of titleWords; track $index; let w = $index) {
+        <span class="splash__word" [style.--w]="w" aria-hidden="true">{{ word }}</span>{{ ' ' }}
+      }
+    </h1>
+    <p class="splash__lede">{{ variant.lede }}</p>
+
+    <ol class="splash__steps" [attr.aria-label]="variant.stepsLabel">
+      @for (step of steps; track step.key; let i = $index) {
+        <li
+          class="splash__step glass"
+          [class.splash__step--active]="active() === i"
+          [class.splash__step--done]="active() > i"
+          [style.--i]="i"
+          [attr.aria-current]="active() === i ? 'step' : null"
+        >
+          <span class="splash__step-head">
+            <span class="splash__step-badge">
+              @if (active() > i) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+              } @else {
+                <app-icon [name]="step.icon" size="h-5 w-5" [stroke]="1.7" />
+              }
+            </span>
+            <span class="splash__step-num">0{{ i + 1 }}</span>
+          </span>
+          <span class="splash__step-title">{{ step.title }}</span>
+          <span class="splash__step-text">{{ step.text }}</span>
+          <span class="splash__step-bar" aria-hidden="true"><span></span></span>
+        </li>
+      }
+    </ol>
+  </main>
+
+  <!-- ── Footer ───────────────────────────────────────────────────────── -->
+  <footer class="splash__bottom">
+    <div class="splash__status" aria-live="polite">
+      <span class="splash__status-dot" [class.splash__status-dot--done]="done()"></span>
+      {{ done() ? 'Ready' : variant.preparing }}
+    </div>
+    <button type="button" class="splash__cta" [class.splash__cta--shown]="done()" (click)="continue()" [attr.tabindex]="done() ? 0 : -1">
+      <span>{{ variant.cta }}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+    </button>
+    <p class="splash__hint"><kbd>Enter</kbd> to continue · <kbd>Esc</kbd> to skip</p>
+  </footer>
+</div>

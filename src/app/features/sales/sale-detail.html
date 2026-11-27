@@ -1,0 +1,163 @@
+@if (s(); as s) {
+<div class="page">
+  <a routerLink="/sales" class="mb-4 inline-flex items-center gap-1 text-sm font-bold text-brand-700 dark:text-brand-300"><app-icon name="arrowLeft" size="h-4 w-4" /> Deals</a>
+
+  <div class="card overflow-hidden">
+    <div class="flex flex-wrap items-center gap-4 p-5">
+      <img [src]="s.property?.cover?.src || ''" (error)="onImgError($event)" class="h-20 w-28 rounded-xl object-cover" alt="" />
+      <div class="min-w-0 flex-1">
+        <p class="text-xs font-bold tracking-widest text-slate-400 uppercase">{{ s.reference }} · {{ s.type }}</p>
+        <a [routerLink]="['/properties', s.property_id]" class="block truncate text-xl font-black text-slate-900 hover:text-brand-700 dark:text-white">{{ s.property?.title }}</a>
+        <p class="text-sm text-slate-500">{{ s.customer?.name }} · agent {{ s.agent?.user?.name ?? '—' }} · offered {{ s.offer_date | date }}</p>
+      </div>
+      <app-badge [value]="s.status" />
+    </div>
+    <!-- Pipeline stepper -->
+    @if (!['cancelled','rejected'].includes(s.status)) {
+      <ol class="grid grid-cols-5 border-t border-slate-100 dark:border-slate-800">
+        @for (st of stages; track st; let i = $index) {
+          <li class="relative px-2 py-3 text-center text-[11px] font-bold capitalize sm:text-xs"
+            [class]="i < stageIndex() ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : i === stageIndex() ? 'bg-brand-600 text-white' : 'text-slate-400'">
+            {{ i < stageIndex() ? '✓ ' : '' }}{{ st }}</li>
+        }
+      </ol>
+    } @else {<p class="border-t border-slate-100 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 dark:border-slate-800 dark:bg-red-500/10 dark:text-red-300">This deal was {{ s.status }}.</p>}
+  </div>
+
+  <div class="mt-5 grid gap-5 lg:grid-cols-3">
+    <div class="space-y-5 lg:col-span-2">
+      <!-- Money -->
+      <section class="card p-5">
+        <div class="grid gap-4 sm:grid-cols-4">
+          <div><p class="stat-label">Offer</p><p class="text-lg font-extrabold">{{ s.offer_amount | money: s.currency }}</p></div>
+          <div><p class="stat-label">Agreed</p><p class="text-lg font-extrabold">{{ s.agreed_price ? (s.agreed_price | money: s.currency) : '—' }}</p></div>
+          <div><p class="stat-label">Paid</p><p class="text-lg font-extrabold text-emerald-600">{{ s.amount_paid | money: s.currency }}</p></div>
+          <div><p class="stat-label">Balance</p><p class="text-lg font-extrabold text-accent-600">{{ s.balance | money: s.currency }}</p></div>
+        </div>
+        <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-full rounded-full bg-linear-to-r from-emerald-400 to-emerald-600 transition-all" [style.width.%]="pct()"></div></div>
+        <p class="mt-1 text-xs text-slate-500">{{ pct() }}% paid · {{ s.payment_plan | label }} · deposit {{ s.deposit_amount | money: s.currency }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          @if (canPay()) {<button type="button" class="btn btn-accent" (click)="openPay()"><app-icon name="card" size="h-4 w-4" /> Pay online</button>}
+          @if (auth.isStaff() && canPay()) {<button type="button" class="btn btn-ghost" (click)="openRecord()"><app-icon name="receipt" size="h-4 w-4" /> Record payment</button>}
+        </div>
+      </section>
+
+      <section class="card">
+        <header class="card-head"><h2 class="card-title">Payments</h2></header>
+        <div class="overflow-x-auto"><table class="table">
+          <thead><tr><th>Reference</th><th>Purpose</th><th>Method</th><th>Amount</th><th>Status</th><th>Date</th><th></th></tr></thead>
+          <tbody>
+            @for (p of s.payments ?? []; track p.id) {
+              <tr><td class="font-semibold">{{ p.reference }}</td><td class="capitalize">{{ p.purpose | label }}</td><td class="capitalize">{{ p.method | label }}</td>
+                <td class="font-bold tabular-nums">{{ p.amount | money: p.currency }}</td><td><app-badge [value]="p.status" /></td><td class="text-xs">{{ (p.paid_at ?? p.created_at) | date: 'd MMM y' }}</td>
+                <td>@if (p.status === 'completed') {<button type="button" class="btn btn-ghost btn-sm" (click)="receipt(p)"><app-icon name="download" size="h-4 w-4" /> Receipt</button>}</td></tr>
+            } @empty {<tr><td colspan="7" class="py-6 text-center text-slate-500">No payments yet.</td></tr>}
+          </tbody>
+        </table></div>
+      </section>
+
+      @if (s.notes) {<section class="card p-5"><h2 class="card-title mb-2">Notes</h2><p class="text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">{{ s.notes }}</p></section>}
+    </div>
+
+    <aside class="space-y-5">
+      @if (auth.isStaff() && s.next_statuses?.length) {
+        <section class="card space-y-2 p-5">
+          <h2 class="card-title">Move deal</h2>
+          @for (n of s.next_statuses; track n) {
+            <button type="button" class="btn w-full capitalize" [class]="['cancelled','rejected'].includes(n) ? 'btn-ghost text-red-600' : n === 'completed' ? 'btn-success' : 'btn-primary'" (click)="openTransition(n)">{{ n === 'contract' ? 'Contract signed' : n === 'completed' ? 'Complete deal' : n }}</button>
+          }
+        </section>
+      }
+      <section class="card">
+        <header class="card-head"><h2 class="card-title">Contracts</h2>
+          @if (auth.isStaff() && !['cancelled','rejected'].includes(s.status)) {<button type="button" class="btn btn-ghost btn-sm" (click)="openContract()"><app-icon name="plus" size="h-4 w-4" /> Generate</button>}</header>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+          @for (c of s.contracts ?? []; track c.id) {<li><a [routerLink]="['/contracts', c.id]" class="flex items-center gap-2 px-5 py-3 text-sm hover:bg-slate-50 dark:hover:bg-white/5"><app-icon name="contract" size="h-4 w-4" class="text-slate-400" /><span class="flex-1 truncate">{{ c.number }} · {{ c.type | label }}</span><app-badge [value]="c.status" /></a></li>}
+          @empty {<li class="px-5 py-5 text-sm text-slate-500">No contracts yet.</li>}
+        </ul>
+      </section>
+      @if (auth.isStaff()) {
+        <section class="card">
+          <header class="card-head"><h2 class="card-title">Commissions</h2></header>
+          <ul class="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+            @for (c of s.commissions ?? []; track c.id) {<li class="flex items-center gap-2 px-5 py-3"><span class="flex-1"><strong>{{ c.agent?.user?.name }}</strong><br /><span class="text-xs text-slate-500">{{ c.role | label }} · {{ c.rate }}%</span></span><span class="font-bold">{{ c.amount | money: c.currency : true }}</span><app-badge [value]="c.status" /></li>}
+            @empty {<li class="px-5 py-5 text-slate-500">Generated automatically when the deal completes.</li>}
+          </ul>
+        </section>
+      }
+    </aside>
+  </div>
+</div>
+
+@if (modal()) {
+  <div class="modal-backdrop" (click)="modal.set(null)">
+    <div class="modal" (click)="$event.stopPropagation()">
+      @switch (modal()) {
+        @case ('pay') {
+          @if (pending(); as pd) {
+            <div class="text-center">
+              <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-500/15"><app-icon name="phone" size="h-8 w-8" /></span>
+              <h2 class="mt-4 text-lg font-extrabold">Approve the payment</h2>
+              <p class="mt-1 text-sm text-slate-500">{{ pd.gateway.message }}</p>
+              <p class="mt-3 text-2xl font-black">{{ pd.payment.amount | money: pd.payment.currency }}</p>
+              <p class="text-xs text-slate-500">{{ pd.payment.reference }}</p>
+              @if (pd.payment.provider === 'simulated') {
+                <button type="button" class="btn btn-success mt-5 w-full py-3" (click)="confirmPayment()" [disabled]="busy()">I've approved it — complete payment</button>
+              } @else {<p class="mt-5 text-sm text-slate-500">This page updates once the provider confirms. You can close it.</p>}
+              <button type="button" class="btn btn-ghost mt-2 w-full" (click)="modal.set(null); load()">Close</button>
+            </div>
+          } @else {
+            <h2 class="text-lg font-extrabold">Pay online</h2><p class="mb-4 text-sm text-slate-500">Balance {{ s.balance | money: s.currency }}</p>
+            <form class="space-y-4" (ngSubmit)="startPayment()">
+              <div class="grid grid-cols-2 gap-2">
+                @for (m of [['mobile_money','Mobile money','phone'],['card','Card','card']]; track m[0]) {
+                  <button type="button" class="flex flex-col items-center gap-1 rounded-2xl border-2 p-4 text-sm font-bold transition" [class]="pay.method === m[0] ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-200' : 'border-slate-200 dark:border-slate-700'" (click)="pay.method = m[0]"><app-icon [name]="m[2]" size="h-6 w-6" />{{ m[1] }}</button>
+                }
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="label">Amount ({{ s.currency }})</label><input class="input" type="number" name="a" [(ngModel)]="pay.amount" min="1" [max]="s.balance" required /></div>
+                <div><label class="label">For</label><select class="input" name="pu" [(ngModel)]="pay.purpose">@for (p of ['booking_fee','deposit','installment','full_payment','rent']; track p) {<option [value]="p">{{ p | label }}</option>}</select></div>
+              </div>
+              @if (pay.method === 'mobile_money') {<div><label class="label">M-Pesa / Tigo Pesa / Airtel Money number</label><input class="input" name="ph" [(ngModel)]="pay.payer_phone" placeholder="+2557…" required /></div>}
+              @else {<p class="rounded-xl bg-slate-50 p-3 text-xs text-slate-500 dark:bg-white/5">You'll authorise the card payment with your bank in the next step.</p>}
+              <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-accent" [disabled]="busy()">Pay {{ pay.amount | money: s.currency }}</button></div>
+            </form>
+          }
+        }
+        @case ('record') {
+          <h2 class="mb-4 text-lg font-extrabold">Record a payment</h2>
+          <form class="grid grid-cols-2 gap-3" (ngSubmit)="recordPayment()">
+            <div><label class="label">Amount</label><input class="input" type="number" name="a" [(ngModel)]="rec.amount" required /></div>
+            <div><label class="label">Date</label><input class="input" type="date" name="d" [(ngModel)]="rec.paid_at" /></div>
+            <div><label class="label">Method</label><select class="input" name="m" [(ngModel)]="rec.method">@for (m of ['bank_transfer','cash','cheque','mobile_money','card']; track m) {<option [value]="m">{{ m | label }}</option>}</select></div>
+            <div><label class="label">For</label><select class="input" name="pu" [(ngModel)]="rec.purpose">@for (p of ['booking_fee','deposit','installment','full_payment','rent','other']; track p) {<option [value]="p">{{ p | label }}</option>}</select></div>
+            <div class="col-span-2"><label class="label">Bank / transaction ref.</label><input class="input" name="r" [(ngModel)]="rec.provider_reference" /></div>
+            <div class="col-span-2 flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-primary" [disabled]="busy()">Record</button></div>
+          </form>
+        }
+        @case ('transition') {
+          <h2 class="text-lg font-extrabold capitalize">Move to {{ next.status | label }}</h2>
+          <form class="mt-4 space-y-4" (ngSubmit)="transition()">
+            @if (next.status === 'accepted' || next.status === 'negotiating') {<div><label class="label">Agreed price ({{ s.currency }})</label><input class="input" type="number" name="ap" [(ngModel)]="next.agreed_price" /></div>}
+            @if (next.status === 'completed') {<p class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">Completing marks the property {{ s.type === 'rental' ? 'rented' : 'sold' }} and generates agent commissions.</p>}
+            <div><label class="label">Note</label><textarea class="input" rows="2" name="n" [(ngModel)]="next.note"></textarea></div>
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-primary" [disabled]="busy()">Confirm</button></div>
+          </form>
+        }
+        @case ('contract') {
+          <h2 class="mb-4 text-lg font-extrabold">Generate contract</h2>
+          <form class="space-y-4" (ngSubmit)="createContract()">
+            <div><label class="label">Template</label><select class="input" name="t" [(ngModel)]="contract.type">
+              <option value="offer_letter">Letter of offer</option><option value="sale_agreement">Sale agreement</option><option value="lease_agreement">Lease agreement</option><option value="listing_mandate">Listing mandate</option></select></div>
+            @if (contract.type === 'lease_agreement') {
+              <div class="grid grid-cols-2 gap-3"><div><label class="label">Start</label><input class="input" type="date" name="s" [(ngModel)]="contract.start_date" /></div><div><label class="label">End</label><input class="input" type="date" name="e" [(ngModel)]="contract.end_date" /></div></div>
+            }
+            <p class="text-xs text-slate-500">The draft is pre-filled from this deal. You can edit it before sending for e-signature.</p>
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-primary" [disabled]="busy()">Create draft</button></div>
+          </form>
+        }
+      }
+    </div>
+  </div>
+}
+}

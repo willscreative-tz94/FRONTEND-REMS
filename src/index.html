@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>willsrems — Real Estate Management System</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="willsrems: property listings, agents, customers, viewings, online sales, contracts and commissions — one platform for every agency.">
+  <link rel="icon" type="image/png" href="willsrems-logo.png">
+  <link rel="apple-touch-icon" href="willsrems-logo.png">
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem('rems_theme');
+        var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

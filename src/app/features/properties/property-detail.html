@@ -1,0 +1,207 @@
+@if (p(); as p) {
+<div class="page">
+  <a routerLink="/properties" class="mb-4 inline-flex items-center gap-1 text-sm font-bold text-brand-700 dark:text-brand-300"><app-icon name="arrowLeft" size="h-4 w-4" /> Properties</a>
+
+  <app-gallery [media]="p.media ?? []" />
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-[1fr_22rem]">
+    <div class="min-w-0 space-y-6">
+      <!-- Title -->
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <app-badge [value]="p.listing_type" />
+          <app-badge [value]="p.status" />
+          @if (auth.isStaff()) {<app-badge [value]="p.verification_status" />}
+          @if (p.verification_status === 'verified') {<span class="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><app-icon name="shield" size="h-3 w-3" /> Verified listing</span>}
+          @if (p.is_featured) {<span class="badge bg-accent-500 text-white">Featured</span>}
+          <span class="text-xs font-bold text-slate-400">{{ p.reference }}</span>
+        </div>
+        <h1 class="mt-2 text-3xl font-black tracking-tight text-brand-900 dark:text-white">{{ p.title }}</h1>
+        <p class="mt-1 flex items-center gap-1 text-slate-500"><app-icon name="pin" size="h-4 w-4" />{{ p.address }}{{ p.neighborhood ? ', ' + p.neighborhood : '' }}, {{ p.city }}{{ p.region ? ', ' + p.region : '' }}</p>
+        <p class="mt-3 text-3xl font-black text-brand-700 dark:text-brand-300">{{ p.price | money: p.currency }}<span class="text-base font-semibold text-slate-500">{{ p.price_period | period }}</span></p>
+        @if (p.verification_status === 'rejected' && p.rejection_reason && auth.isStaff()) {
+          <p class="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"><strong>Verification rejected:</strong> {{ p.rejection_reason }}</p>
+        }
+      </div>
+
+      <div class="card grid grid-cols-2 gap-4 p-5 sm:grid-cols-4">
+        @for (s of specs(); track s[1]) {
+          <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"><app-icon [name]="s[0]" /></span>
+            <div><p class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">{{ s[1] }}</p><p class="font-extrabold text-slate-900 dark:text-white">{{ s[2] }}</p></div></div>
+        }
+      </div>
+
+      <section class="card p-5">
+        <h2 class="card-title mb-2">Description</h2>
+        <p class="text-sm leading-relaxed whitespace-pre-line text-slate-600 dark:text-slate-300">{{ p.description || 'No description yet.' }}</p>
+        @if (p.features?.length) {
+          <h3 class="mt-5 mb-2 text-xs font-bold tracking-wider text-slate-400 uppercase">Features</h3>
+          <div class="flex flex-wrap gap-2">@for (f of p.features; track f) {<span class="badge bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200"><app-icon name="check" size="h-3 w-3" />{{ f }}</span>}</div>
+        }
+        @if (p.amenities?.length) {
+          <h3 class="mt-5 mb-2 text-xs font-bold tracking-wider text-slate-400 uppercase">Nearby</h3>
+          <div class="flex flex-wrap gap-2">@for (f of p.amenities; track f) {<span class="badge bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300">{{ f }}</span>}</div>
+        }
+      </section>
+
+      <section class="card overflow-hidden">
+        <header class="card-head"><h2 class="card-title">Location</h2>
+          @if (p.latitude) {<a [href]="'https://www.google.com/maps/dir/?api=1&destination=' + p.latitude + ',' + p.longitude" target="_blank" rel="noopener" class="text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">Get directions ↗</a>}</header>
+        @if (point(); as pt) {<div class="h-80"><app-map [points]="[pt]" [zoom]="15" minHeight="20rem" /></div>}
+        @else {<p class="p-5 text-sm text-slate-500">No map pin yet.</p>}
+      </section>
+
+      <!-- Staff: media manager -->
+      @if (canManage()) {
+        <section class="card">
+          <header class="card-head"><h2 class="card-title">Photos & videos ({{ p.media?.length ?? 0 }})</h2>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="modal.set('media')"><app-icon name="upload" size="h-4 w-4" /> Add media</button></header>
+          <div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+            @for (m of p.media ?? []; track m.id) {
+              <div class="group relative aspect-[4/3] overflow-hidden rounded-xl bg-brand-900">
+                @if (m.type === 'image' || m.type === 'floor_plan') {<img [src]="m.src" (error)="onImgError($event)" class="h-full w-full object-cover" alt="" />}
+                @else {<span class="flex h-full w-full flex-col items-center justify-center gap-1 text-xs text-white/80"><app-icon name="video" size="h-7 w-7" />{{ m.type | label }}</span>}
+                @if (m.is_cover) {<span class="absolute top-2 left-2 badge bg-accent-500 text-white">Cover</span>}
+                <div class="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-linear-to-t from-black/70 p-2 opacity-0 transition group-hover:opacity-100">
+                  @if (!m.is_cover && m.type === 'image') {<button type="button" class="btn btn-sm bg-white/90 text-brand-900" (click)="setCover(m.id)">Cover</button>}
+                  <button type="button" class="btn btn-sm bg-red-600 text-white" (click)="deleteMedia(m.id)"><app-icon name="trash" size="h-3.5 w-3.5" /></button>
+                </div>
+              </div>
+            } @empty {<p class="col-span-full text-sm text-slate-500">No media yet — listings with photos get far more enquiries.</p>}
+          </div>
+        </section>
+
+        <section class="card">
+          <header class="card-head"><h2 class="card-title">Documents</h2><button type="button" class="btn btn-ghost btn-sm" (click)="modal.set('document')"><app-icon name="upload" size="h-4 w-4" /> Upload</button></header>
+          <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+            @for (d of p.documents ?? []; track d.id) {
+              <li class="flex items-center gap-3 px-5 py-3"><app-icon name="folder" class="text-slate-400" />
+                <div class="min-w-0 flex-1"><p class="truncate text-sm font-bold">{{ d.name }}</p><p class="text-xs text-slate-500 capitalize">{{ d.category | label }} · {{ d.uploader?.name }}</p></div>
+                <app-badge [value]="d.verification_status" />
+                <button type="button" class="btn btn-ghost btn-sm" (click)="downloadDoc(d.id, d.name)"><app-icon name="download" size="h-4 w-4" /></button></li>
+            } @empty {<li class="px-5 py-6 text-sm text-slate-500">Upload the title deed and survey plan to get this listing verified.</li>}
+          </ul>
+        </section>
+
+        @if (p.sales?.length) {
+          <section class="card">
+            <header class="card-head"><h2 class="card-title">Offers & deals</h2></header>
+            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+              @for (s of p.sales; track s.id) {
+                <li><a [routerLink]="['/sales', s.id]" class="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-white/5">
+                  <span class="flex-1 text-sm"><strong>{{ s.reference }}</strong> · {{ s.customer?.name }}</span>
+                  <span class="text-sm font-bold">{{ (s.agreed_price ?? s.offer_amount) | money: s.currency : true }}</span><app-badge [value]="s.status" /></a></li>
+              }
+            </ul>
+          </section>
+        }
+      }
+    </div>
+
+    <!-- Sidebar -->
+    <aside class="space-y-4">
+      <div class="card space-y-2 p-5 lg:sticky lg:top-4">
+        @if (open()) {
+          <button type="button" class="btn btn-primary w-full py-3" (click)="openModal('viewing')"><app-icon name="calendar" size="h-4 w-4" /> {{ auth.isCustomer() ? 'Book a viewing' : 'Schedule viewing' }}</button>
+          <button type="button" class="btn btn-accent w-full py-3" (click)="openModal('offer')"><app-icon name="handshake" size="h-4 w-4" /> {{ auth.isCustomer() ? (p.listing_type === 'rent' ? 'Apply to rent' : 'Make an offer') : 'Record an offer' }}</button>
+        }
+        @if (auth.isCustomer()) {
+          <button type="button" class="btn btn-ghost w-full" (click)="openModal('message')"><app-icon name="chat" size="h-4 w-4" /> Message the agent</button>
+          <button type="button" class="btn btn-ghost w-full" (click)="toggleFavorite()" [class.text-accent-600]="p.is_favorite"><app-icon name="heart" size="h-4 w-4" /> {{ p.is_favorite ? 'Saved' : 'Save home' }}</button>
+        }
+        @if (canManage()) {
+          <div class="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <a [routerLink]="['/properties', p.id, 'edit']" class="btn btn-ghost btn-sm"><app-icon name="edit" size="h-4 w-4" /> Edit</a>
+            @if (p.verification_status !== 'verified' && p.verification_status !== 'pending') {<button type="button" class="btn btn-ghost btn-sm" (click)="submitVerification()"><app-icon name="shield" size="h-4 w-4" /> Verify</button>}
+            @if (p.status === 'draft' || p.status === 'off_market') {<button type="button" class="btn btn-success btn-sm" (click)="setStatus('available')">Publish</button>}
+            @if (p.status === 'available') {<button type="button" class="btn btn-ghost btn-sm" (click)="setStatus('off_market')">Unpublish</button>}
+            @if (auth.isBrokerOrAdmin()) {<button type="button" class="btn btn-ghost btn-sm text-red-600" (click)="archive()"><app-icon name="trash" size="h-4 w-4" /> Archive</button>}
+          </div>
+          <p class="pt-1 text-xs text-slate-500">{{ p.viewings_count }} viewings · {{ p.favorites_count }} saves · {{ p.views_count }} views</p>
+        }
+      </div>
+
+      @if (p.agent; as a) {
+        <a [routerLink]="['/agents', a.id]" class="card flex items-center gap-3 p-5 transition hover:shadow-md">
+          <app-avatar [name]="a.user?.name" [src]="a.user?.avatar_url" size="h-12 w-12" />
+          <div class="min-w-0"><p class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Listing {{ a.type }}</p>
+            <p class="truncate font-extrabold text-slate-900 dark:text-white">{{ a.user?.name }}</p>
+            <p class="text-xs text-slate-500">{{ a.user?.phone }}</p></div>
+        </a>
+      }
+      @if (p.owner && auth.isStaff()) {
+        <a [routerLink]="['/customers', p.owner.id]" class="card block p-5 text-sm hover:shadow-md"><p class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Owner / vendor</p><p class="font-bold">{{ p.owner.name }}</p><p class="text-xs text-slate-500">{{ p.owner.phone }}</p></a>
+      }
+    </aside>
+  </div>
+</div>
+
+<!-- ── Modals ───────────────────────────────────────────────────── -->
+@if (modal()) {
+  <div class="modal-backdrop" (click)="modal.set(null)">
+    <div class="modal" (click)="$event.stopPropagation()">
+      @switch (modal()) {
+        @case ('viewing') {
+          <h2 class="text-lg font-extrabold">Book a viewing</h2><p class="mb-4 text-sm text-slate-500">{{ p.title }}</p>
+          <form class="space-y-4" (ngSubmit)="bookViewing()">
+            @if (auth.isStaff()) {<div><label class="label">Customer</label><select class="input" name="c" [(ngModel)]="viewing.customer_id" required><option value="">Select…</option>@for (c of customers(); track c.id) {<option [value]="c.id">{{ c.name }} · {{ c.phone }}</option>}</select></div>}
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="label">Date</label><input class="input" type="date" name="d" [(ngModel)]="viewing.date" (change)="loadSlots()" required /></div>
+              <div><label class="label">Type</label><select class="input" name="t" [(ngModel)]="viewing.type"><option value="in_person">In person</option><option value="virtual">Virtual (video call)</option></select></div>
+            </div>
+            <div><label class="label">Time</label>
+              <div class="grid grid-cols-4 gap-1.5 sm:grid-cols-5">
+                @for (t of times; track t) {
+                  <button type="button" class="chip text-center" [class.chip-active]="viewing.time === t" [disabled]="slotTaken(t)" [class.opacity-40]="slotTaken(t)" [class.line-through]="slotTaken(t)" (click)="viewing.time = t">{{ t }}</button>
+                }
+              </div></div>
+            <div><label class="label">Notes for the agent</label><textarea class="input" rows="2" name="n" [(ngModel)]="viewing.customer_notes" placeholder="Anything we should know?"></textarea></div>
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-primary" [disabled]="busy()">Book viewing</button></div>
+          </form>
+        }
+        @case ('offer') {
+          <h2 class="text-lg font-extrabold">{{ p.listing_type === 'rent' ? 'Rental application' : 'Make an offer' }}</h2><p class="mb-4 text-sm text-slate-500">Asking {{ p.price | money: p.currency }}{{ p.price_period | period }}</p>
+          <form class="space-y-4" (ngSubmit)="makeOffer()">
+            @if (auth.isStaff()) {<div><label class="label">Customer</label><select class="input" name="c" [(ngModel)]="offer.customer_id" required><option value="">Select…</option>@for (c of customers(); track c.id) {<option [value]="c.id">{{ c.name }}</option>}</select></div>}
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="label">{{ p.listing_type === 'rent' ? 'Monthly rent offered' : 'Offer amount' }} ({{ p.currency }})</label><input class="input" type="number" name="a" [(ngModel)]="offer.offer_amount" required min="1" /></div>
+              <div><label class="label">Deposit ({{ p.currency }})</label><input class="input" type="number" name="dep" [(ngModel)]="offer.deposit_amount" /></div>
+            </div>
+            <div><label class="label">Payment plan</label><select class="input" name="pp" [(ngModel)]="offer.payment_plan">
+              @if (p.listing_type === 'rent') {<option value="monthly_rent">Monthly rent</option>} @else {<option value="full">Full payment</option><option value="installments">Instalments</option><option value="mortgage">Mortgage</option>}</select></div>
+            <div><label class="label">Notes</label><textarea class="input" rows="2" name="n" [(ngModel)]="offer.notes"></textarea></div>
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-accent" [disabled]="busy()">Submit</button></div>
+          </form>
+        }
+        @case ('message') {
+          <h2 class="mb-4 text-lg font-extrabold">Message {{ p.agent?.user?.name || 'the agency' }}</h2>
+          <form class="space-y-4" (ngSubmit)="sendMessage()"><textarea class="input" rows="5" name="m" [(ngModel)]="message" required></textarea>
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-primary" [disabled]="busy()"><app-icon name="send" size="h-4 w-4" /> Send</button></div></form>
+        }
+        @case ('media') {
+          <h2 class="mb-1 text-lg font-extrabold">Add photos & videos</h2><p class="mb-4 text-sm text-slate-500">JPG, PNG, WebP up to 8 MB · MP4/WebM up to 100 MB</p>
+          <label class="label">Caption (optional)</label><input class="input mb-3" [(ngModel)]="mediaCaption" name="cap" placeholder="e.g. Living room" />
+          <label class="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 hover:border-brand-400 dark:border-slate-700">
+            <app-icon name="upload" size="h-8 w-8" /> <span class="font-bold">Click to choose files</span>
+            <input type="file" multiple accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf" class="hidden" (change)="uploadMedia($event)" /></label>
+          <p class="my-4 text-center text-xs font-bold text-slate-400 uppercase">or link a video / virtual tour</p>
+          <div class="flex gap-2"><select class="input w-36" [(ngModel)]="mediaType" name="mt"><option value="video">Video</option><option value="virtual_tour">3D tour</option></select>
+            <input class="input" [(ngModel)]="mediaUrl" name="mu" placeholder="https://youtube.com/watch?v=…" /><button type="button" class="btn btn-primary" (click)="addMediaUrl()" [disabled]="!mediaUrl || busy()">Add</button></div>
+          @if (busy()) {<p class="mt-3 text-sm text-brand-600">Uploading…</p>}
+          <div class="mt-5 flex justify-end"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Done</button></div>
+        }
+        @case ('document') {
+          <h2 class="mb-4 text-lg font-extrabold">Upload a document</h2>
+          <form class="space-y-4" (ngSubmit)="uploadDocument()">
+            <div><label class="label">Category</label><select class="input" name="cat" [(ngModel)]="doc.category">
+              @for (c of ['title_deed','survey_plan','building_permit','valuation_report','sale_agreement','lease_agreement','other']; track c) {<option [value]="c">{{ c | label }}</option>}</select></div>
+            <div><label class="label">Name</label><input class="input" name="nm" [(ngModel)]="doc.name" placeholder="Optional" /></div>
+            <input type="file" (change)="pickDoc($event)" class="text-sm" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required />
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" (click)="modal.set(null)">Cancel</button><button class="btn btn-primary" [disabled]="busy()">Upload</button></div>
+          </form>
+        }
+      }
+    </div>
+  </div>
+}
+}
